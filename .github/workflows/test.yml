@@ -1,0 +1,60 @@
+name: Test E-Invoice Gate Action
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  valid-invoice-passes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Valid XRechnung XML should pass
+        id: valid
+        uses: ./
+        with:
+          files: fixtures/valid-xrechnung.xml
+      - name: Valid ZUGFeRD PDF should pass
+        uses: ./
+        with:
+          files: fixtures/valid-zugferd.pdf
+      - name: Glob default-style pattern
+        uses: ./
+        with:
+          files: invoices/*.xml
+      - name: Assert outputs
+        shell: bash
+        run: |
+          test "${{ steps.valid.outputs.checked }}" = "1"
+          test "${{ steps.valid.outputs.failed }}" = "0"
+
+  broken-invoice-fails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Broken XRechnung XML should fail
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          files: fixtures/broken-xrechnung.xml
+      - name: Assert the broken fixture failed the step
+        shell: bash
+        run: |
+          echo "outcome=${{ steps.broken.outcome }} failed=${{ steps.broken.outputs.failed }}"
+          test "${{ steps.broken.outcome }}" = "failure"
+          test "${{ steps.broken.outputs.failed }}" = "1"
+          grep -q "BR-CO-10" "$GITHUB_STEP_SUMMARY"
+          grep -q "Pre-flight JS Checks (not full KoSIT EN 16931)" "$GITHUB_STEP_SUMMARY"

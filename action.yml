@@ -1,0 +1,36 @@
+name: "E-Invoice Gate — XRechnung / ZUGFeRD pre-flight check"
+description: "Validate XRechnung XML and ZUGFeRD PDF invoices in CI with the E-Invoice Gate API (pre-flight JS checks, not full KoSIT EN 16931)."
+author: "quickbuild-agent"
+branding:
+  icon: "check-circle"
+  color: "blue"
+inputs:
+  files:
+    description: "Glob or path to XML/PDF invoices (comma- or newline-separated patterns allowed)."
+    required: false
+    default: "invoices/*.xml"
+  api-url:
+    description: "Base URL of the E-Invoice Gate API."
+    required: false
+    default: "https://einvoice-gate.quynguyenbac.workers.dev"
+  fail-on-warning:
+    description: "Fail the step if any invoice has warnings (in addition to errors)."
+    required: false
+    default: "false"
+outputs:
+  checked:
+    description: "Number of invoice files checked."
+    value: ${{ steps.run.outputs.checked }}
+  failed:
+    description: "Number of invoice files that failed."
+    value: ${{ steps.run.outputs.failed }}
+runs:
+  using: "composite"
+  steps:
+    - id: run
+      shell: bash
+      env:
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_API_URL: ${{ inputs.api-url }}
+        INPUT_FAIL_ON_WARNING: ${{ inputs.fail-on-warning }}
+      run: node "$GITHUB_ACTION_PATH/dist/validate.mjs"
