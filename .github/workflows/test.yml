@@ -50,16 +50,23 @@ jobs:
         uses: ./
         with:
           files: fixtures/broken-xrechnung.xml
-      # Each step gets its own GITHUB_STEP_SUMMARY file, so copy this step's summary for the assertion below.
-      - name: Keep broken-step summary
-        if: always()
-        shell: bash
-        run: cp "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/broken-summary.md"
       - name: Assert the broken fixture failed the step
         shell: bash
         run: |
           echo "outcome=${{ steps.broken.outcome }} failed=${{ steps.broken.outputs.failed }}"
           test "${{ steps.broken.outcome }}" = "failure"
           test "${{ steps.broken.outputs.failed }}" = "1"
-          grep -q "BR-CO-10" "$RUNNER_TEMP/broken-summary.md"
-          grep -q "Pre-flight JS Checks (not full KoSIT EN 16931)" "$RUNNER_TEMP/broken-summary.md"
+      # Each step has its own GITHUB_STEP_SUMMARY file, so re-run the same runner here to inspect its summary.
+      - name: Broken fixture summary lists rule IDs and the pre-flight note
+        shell: bash
+        env:
+          INPUT_FILES: fixtures/broken-xrechnung.xml
+        run: |
+          set +e
+          node dist/validate.mjs
+          code=$?
+          set -e
+          test "$code" = "1"
+          cat "$GITHUB_STEP_SUMMARY"
+          grep -q "BR-CO-10" "$GITHUB_STEP_SUMMARY"
+          grep -q "Pre-flight JS Checks (not full KoSIT EN 16931)" "$GITHUB_STEP_SUMMARY"
